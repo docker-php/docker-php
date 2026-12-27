@@ -7,6 +7,7 @@ namespace Docker\Tests\Resource;
 use Docker\API\Client;
 use Docker\API\Model\AuthConfig;
 use Docker\Context\ContextBuilder;
+use Docker\Exception\StreamErrorException;
 use Docker\Tests\TestCase;
 
 class ImageResourceTest extends TestCase
@@ -89,7 +90,8 @@ class ImageResourceTest extends TestCase
         $contextBuilder->add('/test', 'test file content');
 
         $context = $contextBuilder->getContext();
-        $this->getManager()->imageBuild($context->read(), ['t' => 'localhost:5000/test-image'], [], Client::FETCH_OBJECT);
+        $buildStream = $this->getManager()->imageBuild($context->read(), ['t' => 'localhost:5000/test-image'], [], Client::FETCH_OBJECT);
+        $buildStream->wait();
 
         $registryConfig = new AuthConfig();
         $registryConfig->setServeraddress('localhost:5000');
@@ -106,7 +108,12 @@ class ImageResourceTest extends TestCase
                 $firstMessage = $pushImageInfo->getStatus();
             }
         });
-        $pushImageStream->wait();
+        try {
+            $pushImageStream->wait();
+        } catch (StreamErrorException $error) {
+            // Pushing fails when no registry listens on localhost:5000; the daemon reports it inside the stream.
+            $this->assertNotSame('', $error->getMessage());
+        }
 
         $this->assertStringContainsString('repository [localhost:5000/test-image]', $firstMessage);
     }

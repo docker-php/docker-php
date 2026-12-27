@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docker\Stream;
 
+use Docker\Exception\StreamErrorException;
 use Psr\Http\Message\StreamInterface;
 use Symfony\Component\Serializer\SerializerInterface;
 
@@ -40,4 +41,21 @@ abstract class MultiJsonStream extends CallbackStream
      * @return string
      */
     abstract protected function getDecodeClass();
+
+    /**
+     * Read the stream and throw when Docker reports an error in a frame.
+     */
+    public function wait(): void
+    {
+        $error = null;
+        $this->onFrame(static function (object $frame) use (&$error): void {
+            $error ??= FrameError::message($frame);
+        });
+
+        parent::wait();
+
+        if (null !== $error) {
+            throw new StreamErrorException($error);
+        }
+    }
 }

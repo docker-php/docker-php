@@ -35,10 +35,12 @@ documents, not one JSON array.
 See [output framing](/guides/logs#output-chunks-and-tty-mode) for the difference
 between output chunks and lines.
 
-Do not decode a whole progress stream with one `json_decode()` call. Check
-`Docker\Stream\FrameError::message($frame)` on every build, pull or push
-frame: HTTP 200 means the stream opened, not that the operation succeeded. The
-helper reads whichever error field the installed API line has.
+Do not decode a whole progress stream with one `json_decode()` call: HTTP 200
+means the stream opened, not that the operation succeeded. `wait()` passes each
+frame to registered callbacks and then throws `Docker\Exception\StreamErrorException`
+when a build, pull or push frame contains an error.
+`Docker\Stream\FrameError::message($frame)` returns that message directly when
+you inspect frames yourself.
 
 ## Custom socket clients
 

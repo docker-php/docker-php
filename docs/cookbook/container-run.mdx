@@ -17,22 +17,14 @@ Run it against a development daemon.
 require __DIR__ . '/vendor/autoload.php';
 
 use Docker\API\Model\ContainersCreatePostBody;
-use Docker\API\Model\CreateImageInfo;
 use Docker\Docker;
-use Docker\Stream\FrameError;
 
-$docker = Docker::create();
+$docker = Docker::create()->throwOnStreamError();
 
 $pull = $docker->imageCreate(null, [
     'fromImage' => 'busybox',
     'tag' => 'latest',
 ]);
-$pull->onFrame(function (CreateImageInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
-});
 $pull->wait();
 
 $config = new ContainersCreatePostBody();
@@ -66,6 +58,10 @@ try {
     $docker->containerDelete($id, ['force' => true]);
 }
 ```
+
+`throwOnStreamError()` makes `$pull->wait()` throw when the pull fails after
+Docker has started its response. See
+[errors inside progress streams](/reference/requests-and-responses#errors-inside-progress-streams).
 
 The cleanup removes only the container created by this example. If you need to
 inspect it afterwards, adapt the cleanup for your development workflow.

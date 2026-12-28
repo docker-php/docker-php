@@ -24,18 +24,12 @@ require __DIR__ . '/vendor/autoload.php';
 use Docker\API\Model\BuildInfo;
 use Docker\Context\Context;
 use Docker\Docker;
-use Docker\Stream\FrameError;
 
-$docker = Docker::create();
+$docker = Docker::create()->throwOnStreamError();
 $context = new Context(__DIR__ . '/build');
 
 $build = $docker->imageBuild($context->toStream(), ['t' => 'docker-php-example:latest']);
 $build->onFrame(function (BuildInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
-
     echo $frame->getStream() ?? '';
 });
 $build->wait();
@@ -43,8 +37,10 @@ $build->wait();
 
 `imageBuild()` returns a `BuildStream` in the default fetch mode, not an array
 of completed build results. The callback receives generated `BuildInfo` models.
-Check the frames for daemon-reported build errors as well as handling endpoint
-exceptions.
+With `throwOnStreamError()`, `wait()` throws
+`Docker\Exception\StreamErrorException` when a build step fails. Without it,
+`wait()` returns as if the build had succeeded. See
+[errors inside progress streams](/reference/requests-and-responses#errors-inside-progress-streams).
 
 `Context` requires GNU or BSD `tar` on the machine running PHP. It leaves out
 the paths a `.dockerignore` file in the context directory excludes, as
@@ -80,10 +76,6 @@ $build = $docker->imageBuild($context->toStream(), [
     'pull' => 'true',
 ]);
 $build->onFrame(function (BuildInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
     echo $frame->getStream() ?? '';
 });
 $build->wait();
@@ -120,10 +112,6 @@ $context = $builder
 
 $build = $docker->imageBuild($context->toStream(), ['t' => 'docker-php-example:generated']);
 $build->onFrame(function (BuildInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
     echo $frame->getStream() ?? '';
 });
 $build->wait();
@@ -154,10 +142,6 @@ $build = $docker->imageBuild(
     ['X-Registry-Config' => $registryConfig]
 );
 $build->onFrame(function (BuildInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
     echo $frame->getStream() ?? '';
 });
 $build->wait();

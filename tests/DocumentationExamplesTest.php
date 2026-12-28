@@ -75,7 +75,7 @@ class DocumentationExamplesTest extends TestCase
         $code = preg_replace('/^\s*<\?php\s*/', '', $blocks[1][$index]);
         $code = preg_replace('/^use [^;]+;$/m', '', $code);
         $code = str_replace("require __DIR__ . '/vendor/autoload.php';", '', $code);
-        $code = str_replace('$docker = Docker::create();', '$docker = $documentationClient;', $code);
+        $code = str_replace('$docker = Docker::create()', '$docker = $documentationClient', $code);
         $code = str_replace('getenv(\'DOCKER_REGISTRY_USER\')', "'documentation-user'", $code);
         $code = str_replace('getenv(\'DOCKER_REGISTRY_TOKEN\')', "'documentation-token'", $code);
         $code = str_replace('__DIR__', var_export($this->fixtureDirectory, true), $code);

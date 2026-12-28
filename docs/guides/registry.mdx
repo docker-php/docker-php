@@ -27,9 +27,8 @@ require __DIR__ . '/vendor/autoload.php';
 
 use Docker\API\Model\CreateImageInfo;
 use Docker\Docker;
-use Docker\Stream\FrameError;
 
-$docker = Docker::create();
+$docker = Docker::create()->throwOnStreamError();
 $username = getenv('DOCKER_REGISTRY_USER');
 $token = getenv('DOCKER_REGISTRY_TOKEN');
 if ($username === false || $token === false || $username === '' || $token === '') {
@@ -48,10 +47,6 @@ $pull = $docker->imageCreate(null, [
 ], ['X-Registry-Auth' => $auth]);
 
 $pull->onFrame(function (CreateImageInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
     echo ($frame->getStatus() ?? ''), "\n";
 });
 $pull->wait();
@@ -61,6 +56,11 @@ For a public image, omit the authentication header. Use an explicit tag or
 digest: an empty pull tag can request all tags. The returned `CreateImageStream`
 contains progress, not a completed image model. Inspect the image separately
 if you need its metadata.
+
+Docker can report a denied pull or push inside the progress stream, after an
+HTTP 200 response. With `throwOnStreamError()`, `wait()` throws
+`Docker\Exception\StreamErrorException` for those errors. See
+[errors inside progress streams](/reference/requests-and-responses#errors-inside-progress-streams).
 
 ## Push a tagged image
 
@@ -86,10 +86,6 @@ $push = $docker->imagePush('registry.example.com/team/app', ['tag' => 'example']
     'X-Registry-Auth' => $authConfig,
 ]);
 $push->onFrame(function (PushImageInfo $frame): void {
-    $error = FrameError::message($frame);
-    if ($error !== null) {
-        throw new RuntimeException($error);
-    }
     echo ($frame->getStatus() ?? ''), "\n";
 });
 $push->wait();

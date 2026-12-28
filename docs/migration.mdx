@@ -158,3 +158,22 @@ Existing bounded client constraints such as `^2.0` or `^3.0` do not
 automatically admit 4.0. Existing API `4.1.*` constraints do not admit the new
 7.x packages. Broad or
 unbounded requirements do not provide that protection.
+
+## Prepare for 5.0
+
+In 5.0, `wait()` on a build, pull or push stream will throw
+`Docker\Exception\StreamErrorException` when Docker reports an error in a frame.
+In 4.x it returns, and since 4.2 it also triggers a deprecation notice.
+
+To use the 5.0 behaviour now, opt in on the client. You can then remove
+`FrameError` checks that only throw an exception of their own:
+
+```php
+$docker = Docker::create()->throwOnStreamError();
+```
+
+Code that collects the error in a callback and handles it after `wait()`, or
+calls `stop()` on the error frame, needs a `catch` block once throwing is on. To
+leave that code as it is, call `throwOnStreamError(false)`.
+
+See [errors inside progress streams](/reference/requests-and-responses#errors-inside-progress-streams).

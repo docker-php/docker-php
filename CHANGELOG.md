@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Add `Docker::throwOnStreamError()`. `wait()` on a build, pull or push stream
+  then throws `StreamErrorException` when Docker reports an error inside the
+  HTTP 200 progress stream.
+
+### Deprecated
+
+- `wait()` returning after such an error. It still returns by default and now
+  triggers a deprecation notice; throwing becomes the default in 5.0. Call
+  `throwOnStreamError(false)` to keep returning without the notice.
+
 ## 4.1.0
 
 ### Changed

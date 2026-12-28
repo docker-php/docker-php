@@ -31,6 +31,7 @@ use Docker\Stream\CreateImageStream;
 use Docker\Stream\DockerRawStream;
 use Docker\Stream\EventStream;
 use Docker\Stream\InteractiveExecStream;
+use Docker\Stream\MultiJsonStream;
 use Docker\Stream\PushStream;
 use Docker\Stream\StatsStream;
 use Docker\Stream\SocketReadStream;
@@ -51,6 +52,8 @@ class Docker extends Client
 
     private bool $throwOnUnexpectedStatus = true;
 
+    private ?bool $throwOnStreamError = null;
+
     /**
      * Whether an error status that the generated endpoint does not handle
      * throws an UnexpectedStatusCodeException (the default).
@@ -64,6 +67,21 @@ class Docker extends Client
         return $this;
     }
 
+    /**
+     * Whether wait() on a build, pull or push stream throws a
+     * StreamErrorException when Docker reports an error in a frame.
+     *
+     * Without a call to this method, wait() returns and triggers a deprecation
+     * notice for such an error. Throwing becomes the default in 5.0; pass false
+     * to keep returning without the notice.
+     */
+    public function throwOnStreamError(bool $enabled = true): static
+    {
+        $this->throwOnStreamError = $enabled;
+
+        return $this;
+    }
+
     public function executeEndpoint(Endpoint $endpoint, string $fetch = self::FETCH_OBJECT)
     {
         if (self::FETCH_OBJECT !== $fetch) {
@@ -72,7 +90,12 @@ class Docker extends Client
 
         $response = $this->executeRawEndpoint($endpoint);
         if ($response->getStatusCode() < 400) {
-            return $endpoint->parseResponse($response, $this->serializer, $fetch);
+            $result = $endpoint->parseResponse($response, $this->serializer, $fetch);
+            if ($result instanceof MultiJsonStream && null !== $this->throwOnStreamError) {
+                $result->throwOnError($this->throwOnStreamError);
+            }
+
+            return $result;
         }
 
         // Error bodies are small. Buffer them so the message is still readable

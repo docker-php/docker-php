@@ -130,8 +130,9 @@ There are three separate failure paths:
 3. An operation starts successfully but reports an error inside its progress
    stream, such as a pull, push or build failure after HTTP 200.
 
-Handle documented API exceptions on typed calls, and inspect progress frames
-on streaming calls. For example:
+Handle documented API exceptions on typed calls, and
+[errors inside progress streams](#errors-inside-progress-streams) on build, pull
+and push calls. For example:
 
 ```php
 <?php
@@ -186,6 +187,29 @@ To return `null` for these responses instead, as 3.x did by default:
 ```php
 $docker = Docker::create()->throwOnUnexpectedStatus(false);
 ```
+
+### Errors inside progress streams
+
+Builds, pulls and pushes can fail after Docker has answered with HTTP 200. The
+error then arrives as a frame in the progress stream. Call
+`throwOnStreamError()` on the client to have `wait()` throw
+`Docker\Exception\StreamErrorException` with Docker's message:
+
+```php
+$docker = Docker::create()->throwOnStreamError();
+```
+
+`wait()` reads the stream to its end and passes every frame, including the error
+frame, to your callbacks before it throws. An exception thrown by a callback
+stops `wait()` immediately and reaches your code unchanged.
+
+If you do not call the method, `wait()` returns after such an error and triggers
+a deprecation notice. Throwing becomes the default in 5.0. If you check
+`Docker\Stream\FrameError::message($frame)` yourself and want `wait()` to keep
+returning, call `throwOnStreamError(false)`, which also stops the notice.
+
+The option requires `4.2.0` or later. It does not apply to `imageLoad()`, which
+has no progress wrapper, or to raw responses.
 
 Do not automatically retry every failed request. A connection failure after
 submission can leave the operation's outcome unknown. Reconcile the container

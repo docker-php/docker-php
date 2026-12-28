@@ -18,6 +18,8 @@ abstract class MultiJsonStream extends CallbackStream
     /** @var SerializerInterface Serializer to decode incoming json object */
     private $serializer;
 
+    private ?bool $throwOnError = null;
+
     public function __construct(StreamInterface $stream, SerializerInterface $serializer)
     {
         parent::__construct($stream);
@@ -43,7 +45,20 @@ abstract class MultiJsonStream extends CallbackStream
     abstract protected function getDecodeClass();
 
     /**
-     * Read the stream and throw when Docker reports an error in a frame.
+     * Whether wait() throws a StreamErrorException when Docker reports an error
+     * in a frame. Docker::throwOnStreamError() sets this for a client's streams.
+     */
+    public function throwOnError(bool $enabled = true): static
+    {
+        $this->throwOnError = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Read the stream to its end, then report the first error Docker sent in a
+     * frame: as an exception with throwOnError(), or as a deprecation notice when
+     * the option is not set.
      */
     public function wait(): void
     {
@@ -54,8 +69,20 @@ abstract class MultiJsonStream extends CallbackStream
 
         parent::wait();
 
-        if (null !== $error) {
+        if (null === $error || false === $this->throwOnError) {
+            return;
+        }
+
+        if ($this->throwOnError) {
             throw new StreamErrorException($error);
         }
+
+        trigger_deprecation(
+            'docker-php/docker-php',
+            '4.2',
+            'Docker reported an error in a progress stream: "%s". wait() returned; from 5.0 it will throw %s. Call Docker::throwOnStreamError() to opt in now, or pass false to keep returning.',
+            $error,
+            StreamErrorException::class
+        );
     }
 }

@@ -95,7 +95,9 @@ class ImageResourceTest extends TestCase
 
         $registryConfig = new AuthConfig();
         $registryConfig->setServeraddress('localhost:5000');
-        $pushImageStream = $this->getManager()->imagePush('localhost:5000/test-image', [], [
+        // The manager is shared between tests, so set the option on a copy.
+        $docker = (clone $this->getManager())->throwOnStreamError();
+        $pushImageStream = $docker->imagePush('localhost:5000/test-image', [], [
             'X-Registry-Auth' => $registryConfig,
         ]);
 
